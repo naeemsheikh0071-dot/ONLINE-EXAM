@@ -760,7 +760,9 @@ setPdfQuestions: (pw, id, qs) => { const d = auth(pw); d.pdfs.find(x => x.id ===
 getSite: () => { const d = load(); return Object.assign({}, d.site, { flags: d.flags || {}, aiOn: d.aiOn !== false && !!d.aiKey, requireProfile: !!d.requireProfile }); },
 checkStudent: (roll, token) => { const d = load(); roll = String(roll || '').trim(); if ((d.blocked || []).includes(roll.toLowerCase())) return { ok: true, blocked: true, status: 'blocked', name: '' };
 const s = (d.students || []).find(x => x.roll.toLowerCase() === roll.toLowerCase()); const ok = s && token === 'tk_' + s.roll + s.pin;
-if (!ok && d.requireProfile) throw new Error('Only registered students can take exams. Make your profile (roll + PIN) first, or log in to it.'); return { ok: true, name: ok ? s.name : '', status: ok && (d.flags || {}).approval ? (s.status || 'ok') : 'ok' }; },
+if (!ok && d.requireProfile) throw new Error('Only registered students can take exams. Make your profile (roll + PIN) first, or log in to it.');
+if (ok && (d.flags || {}).approval) { if (s.status === 'pending') throw new Error('Profile waiting for teacher approval.'); if (s.status === 'rejected') throw new Error('Teacher has not approved this profile.'); }
+return { ok: true, name: ok ? s.name : '', status: ok && (d.flags || {}).approval ? (s.status || 'ok') : 'ok' }; },
 setBlocked: (pw, roll, on) => { const d = auth(pw); roll = String(roll).trim().toLowerCase(); d.blocked = (d.blocked || []).filter(r => r !== roll); if (on) d.blocked.push(roll); save(d); return d.blocked; },
 setAccess: (pw, o) => { const d = auth(pw); if ('requireProfile' in o) d.requireProfile = !!o.requireProfile; if ('aiOn' in o) d.aiOn = !!o.aiOn; d.flags = d.flags || {}; ['approval', 'qbOn', 'pdfOn', 'autoExp', 'stuGen', 'aiChat', 'profiles', 'sections', 'autoGuard', 'courseOn', 'engOn', 'studyOn', 'guardOn', 'homeChat', 'matesOn'].forEach(k => { if (k in o) d.flags[k] = o[k]; }); save(d); return true; },
 autoExplain: (id, idx) => { const d = load(); const x = d.exams.find(e => e.id === id); const out = {}; if (!d.aiKey) return out; idx.forEach(i => { const q = x.questions[i]; if (!q.exp) q.exp = '(ডেমো AI ব্যাখ্যা) সঠিক উত্তর ' + LETTERS[q.correct] + '. ' + q.opts[q.correct] + ', কারণ…'; out[i] = q.exp; }); save(d); return out; },
@@ -773,7 +775,7 @@ savePhoto: (pw, url) => { const d = auth(pw); d.site.photo = url || ''; save(d);
 saveProfile: p => { const d = load(); d.students = d.students || []; const roll = String(p.roll || '').trim(); if (!p.name || !roll) throw new Error('Name and roll are required.'); if (String(p.pin || '').length < 4) throw new Error('PIN must be at least 4 digits/letters.');
 let s = d.students.find(x => x.roll.toLowerCase() === roll.toLowerCase()); if (s && s.pin !== (p.oldPin || p.pin)) throw new Error('Roll ' + roll + ' already has a profile. Use the correct PIN, or ask your teacher.');
 const v = { roll, name: p.name, cls: p.cls || '', school: p.school || '', phone: p.phone || '', gname: p.gname || '', gphone: p.gphone || '', gemail: p.gemail || '', pin: p.pin, created: s ? s.created : Date.now(), status: s ? (s.status || 'ok') : ((d.flags || {}).approval ? 'pending' : 'ok') }; if (s) Object.assign(s, v); else d.students.push(v); save(d); const o = Object.assign({}, v, { token: 'tk_' + v.roll + v.pin }); delete o.pin; return o; },
-loadProfile: (roll, pin) => { const s = (load().students || []).find(x => x.roll.toLowerCase() === String(roll).trim().toLowerCase()); if (!s || s.pin !== pin) throw new Error('Roll or PIN is wrong.'); if ((load().blocked || []).includes(s.roll.toLowerCase())) throw new Error('Your teacher has blocked this roll. Please contact your teacher.'); const o = Object.assign({}, s, { token: 'tk_' + s.roll + s.pin }); delete o.pin; return o; },
+loadProfile: (roll, pin) => { const d = load(); const s = (d.students || []).find(x => x.roll.toLowerCase() === String(roll).trim().toLowerCase()); if (!s || s.pin !== pin) throw new Error('Roll or PIN is wrong.'); if ((d.blocked || []).includes(s.roll.toLowerCase())) throw new Error('Your teacher has blocked this roll. Please contact your teacher.'); if ((d.flags || {}).approval) { if (s.status === 'pending') throw new Error('Profile waiting for teacher approval.'); if (s.status === 'rejected') throw new Error('Teacher has not approved this profile.'); } const o = Object.assign({}, s, { token: 'tk_' + s.roll + s.pin }); delete o.pin; return o; },
 deleteStudent: (pw, roll) => { const d = auth(pw); d.students = (d.students || []).filter(x => x.roll !== roll); save(d); return true; },
 getMyReview: (id, roll, token) => { const d = load(); const r = d.results.find(x => x.id === id && x.roll.toLowerCase() === String(roll).toLowerCase()); if (!r) throw new Error('Result not found.'); const x = d.exams.find(e => e.id === r.examId); if (!x || !x.showResult) throw new Error('Your teacher has not shared the answers of this exam.');
 return { title: x.title, examId: x.id, neg: x.neg || 0, note: r.note || '', name: r.name, score: r.checked ? r.score : r.auto, total: r.total, percent: r.percent, pending: !r.checked, review: x.questions.map((q, n) => ({ q: q.q, opts: q.opts, type: q.type || 'mcq', marks: qMarks(q), correct: isW(q) ? null : q.correct, chosen: r.answers[n] == null ? (isW(q) ? '' : -1) : r.answers[n], exp: q.exp || '', got: r.manual && r.manual[n] != null ? r.manual[n] : null })) }; },
@@ -1065,7 +1067,12 @@ function showNav(on) { ['snavTop', 'snavBot'].forEach(i => document.getElementBy
 const gateOK = () => { if (!F().approval) return true; const me = getMe(); return !!(me.profile && me.token && me.status === 'ok'); };
 async function gateRefresh() {
 const me = getMe(); if (!me.roll || !me.token) return me;
-try { const r = await api('checkStudent', me.roll, me.token); me.status = r.status || 'ok'; setMe(me); } catch (e) { if (/block/i.test(e.message)) { me.status = 'blocked'; setMe(me); } }
+try { const r = await api('checkStudent', me.roll, me.token); me.status = r.status || 'ok'; setMe(me); } catch (e) {
+const msg = String(e.message || '');
+if (/block/i.test(msg)) { me.status = 'blocked'; setMe(me); }
+else if (/waiting|অপেক্ষা/i.test(msg)) { me.status = 'pending'; setMe(me); }
+else if (/not approved|গ্রহণ/i.test(msg)) { me.status = 'rejected'; setMe(me); }
+}
 return getMe();
 }
 async function gatePage(from) {

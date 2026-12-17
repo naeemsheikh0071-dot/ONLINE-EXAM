@@ -1198,6 +1198,12 @@ if (!r || String(r.pin) !== pinHash_(roll, pin)) { pinFail_(roll); throw new Err
 
 if (isBlocked_(roll)) throw new Error(BLOCK_MSG);
 
+if (approvalOn_()) {
+var stt = stStatus_(r);
+if (stt === 'pending') throw new Error(WAIT_MSG);
+if (stt === 'rejected') throw new Error(REJECT_MSG);
+}
+
 var me = publicStudent_(r);
 
 me.token = token_(roll, r.pin);
