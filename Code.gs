@@ -4350,6 +4350,52 @@ rows.forEach(function (rw) { sh.deleteRow(rw); n++; });
 bust_();
 
 return n;}// copy the questions of a teacher PDF into the bank (with chapter, board, year)
+function qbUpdate(pw, id, u) {
+
+auth_(pw);
+
+u = u || {};
+
+var q = String(u.q || '').trim();
+
+var opts = (u.opts || []).map(function (v) { return cell_(v, 1000); }).filter(function (v) { return !!v; });
+
+if (!q) throw new Error('প্রশ্নের লেখা লিখুন।');
+
+if (opts.length < 2) throw new Error('কমপক্ষে দুইটি বিকল্প দিন।');
+
+var correct = Math.max(0, Math.min(opts.length - 1, Number(u.correct) || 0));
+
+var sh = sheet_('QBank', QB_HEADERS), rows = qbRows_();
+
+var row = null;
+
+for (var i = 0; i < rows.length; i++) if (String(rows[i].id) === String(id)) { row = rows[i]; break; }
+
+if (!row) throw new Error('প্রশ্নটি পাওয়া যায়নি।');
+
+var chapter = /^\d{1,2}$/.test(String(u.chapter == null ? '' : u.chapter).trim()) ? String(u.chapter).trim() : '';
+
+sh.getRange(row._row, 2, 1, 13).setValues([[
+cell_(u.section || row.section, 30),
+cell_(u.subj || row.subj, 30),
+chapter,
+cell_(u.board || '', 100),
+cell_(u.year || '', 20),
+'~' + q,
+'~' + JSON.stringify(opts),
+correct,
+'~' + cell_(u.exp || '', 3000),
+String(row.src || 'teacher'),
+row.created || new Date(),
+String(row.book || ''),
+'~' + cell_(u.chname || row.chname || '', 200)
+]]);
+
+bust_();
+
+return true;
+}// copy the questions of a teacher PDF into the bank (with chapter, board, year)
 function qbFromPdf(pw, id, meta) {
 
 auth_(pw);
@@ -5363,7 +5409,7 @@ if (ptr >= list.length) ScriptApp.getProjectTriggers().forEach(function (tr) { i
 
 } finally { c.remove('gramJob'); }}/* ---------- âš¡ JSON API for the fast copy of the site (GitHub Pages / app) ---------- */// exactly the same calls the page already makes through google.script.run, listed one by onevar PUBLIC_API = {
 
-addPdfLink: addPdfLink, aiMakeQuestions: aiMakeQuestions, approveStudents: approveStudents, askAI: askAI, gbList: gbList, gbQs: gbQs, gbSave: gbSave, gbAddFolder: gbAddFolder, gbAddPart: gbAddPart, gbDelete: gbDelete, gbPartAI: gbPartAI, gbClearPart: gbClearPart, qbList: qbList, qbAdd: qbAdd, qbDelete: qbDelete, qbFromPdf: qbFromPdf, qbAI: qbAI, qbCounts: qbCounts, changePassword: changePassword, autoExplain: autoExplain,
+addPdfLink: addPdfLink, aiMakeQuestions: aiMakeQuestions, approveStudents: approveStudents, askAI: askAI, gbList: gbList, gbQs: gbQs, gbSave: gbSave, gbAddFolder: gbAddFolder, gbAddPart: gbAddPart, gbDelete: gbDelete, gbPartAI: gbPartAI, gbClearPart: gbClearPart, qbList: qbList, qbAdd: qbAdd, qbDelete: qbDelete, qbUpdate: qbUpdate, qbFromPdf: qbFromPdf, qbAI: qbAI, qbCounts: qbCounts, changePassword: changePassword, autoExplain: autoExplain,
 
 bookLesson: bookLesson, bookToc: bookToc, boot: boot, checkStudent: checkStudent, deleteCourse: deleteCourse, deleteExam: deleteExam,
 
