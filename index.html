@@ -2650,6 +2650,7 @@ const n = p.qcount, opts = [10, 20, 30, 50].filter(x => x < n).concat([n]);
 const m = modal('<h3>📝 প্র্যাকটিস: ' + esc(p.title) + '</h3><p class="mute small" style="margin:4px 0 14px">প্রশ্নগুলো এলোমেলো (random) ভাবে আসবে। এটা শুধু তোমার প্র্যাকটিস, শিক্ষকের রেজাল্টে যাবে না।</p>' +
 (me.name ? '' : '<label for="prN">তোমার নাম</label><input type="text" id="prN" placeholder="নাম" style="margin-bottom:12px">') +
 '<label>কয়টা প্রশ্ন?</label><div class="row" style="gap:8px;margin-bottom:14px" id="prC">' + opts.map((x, i) => '<button class="subc' + (i === Math.min(1, opts.length - 1) ? ' on' : '') + '" data-n="' + x + '">' + (x === n ? 'সব (' + x + ')' : x) + '</button>').join('') + '</div>' +
+'<label for="prCount">নির্দিষ্ট প্রশ্ন সংখ্যা</label><input type="number" id="prCount" min="1" max="' + n + '" value="' + Math.min(opts[Math.min(1, opts.length - 1)], n) + '" style="max-width:160px;margin-bottom:14px">' +
 '<label for="prT">সময় (মিনিট) · নিজের মতো সেট করো</label><div class="row" style="gap:8px"><input type="number" id="prT" min="0" value="10" style="max-width:120px"><span class="small mute">0 = সময়ের সীমা নেই</span></div>' +
 '<label class="switch" style="margin-top:8px"><input type="checkbox" id="prL" checked> 🔒 একবার টিক দিলে বদলানো যাবে না</label>' +
 '<label class="switch" style="margin-top:6px"><input type="checkbox" id="prNg"> ➖ ভুল উত্তরে ০.২৫ নম্বর কাটা যাবে (ভর্তি পরীক্ষার মতো)</label>' +
@@ -2659,7 +2660,9 @@ let data = pre || null;
 let cnt = Math.min(opts[Math.min(1, opts.length - 1)], n);
 const setT = () => { m.querySelector('#prT').value = Math.max(1, Math.round(cnt * 0.75)); };
 setT();
-m.querySelector('#prC').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; cnt = +b.dataset.n; m.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x === b)); setT(); };
+const prCount = m.querySelector('#prCount');
+prCount.oninput = () => { cnt = Math.max(1, Math.min(n, Number(prCount.value) || 1)); prCount.value = cnt; m.querySelectorAll('[data-n]').forEach(x => x.classList.remove('on')); setT(); };
+m.querySelector('#prC').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; cnt = +b.dataset.n; prCount.value = cnt; m.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x === b)); setT(); };
 m.querySelector('#no').onclick = closeModal;
 const fg = m.querySelector('#prFgo');
 if (fg) fg.onclick = async () => {
@@ -2668,7 +2671,7 @@ fg.disabled = true; m.querySelector('#go').disabled = true; const stop = ticker(
 try {
 const r = await api('genPdfForStudent', p.id, me.roll || '', me.token || '', false, focus); stop();
 if (!r.fresh || !r.fresh.length) throw new Error('AI ঐ অংশ থেকে প্রশ্ন বানাতে পারেনি। অন্যভাবে লেখো।');
-p.qcount = r.total; data = { questions: r.fresh }; cnt = r.fresh.length; m.querySelector('#prT').value = Math.max(1, Math.round(cnt * 0.75));
+p.qcount = r.total; data = { questions: r.fresh }; cnt = r.fresh.length; m.querySelector('#prCount').value = cnt; m.querySelector('#prT').value = Math.max(1, Math.round(cnt * 0.75));
 m.querySelector('#go').disabled = false; m.querySelector('#go').click();
 } catch (e) { stop(); toast(e.message); fg.disabled = false; fg.textContent = 'AI প্রশ্ন'; m.querySelector('#go').disabled = false; }
 };
@@ -3235,8 +3238,8 @@ catch (er) { closeModal(); toast(er.message); }
 }
 
 /* ================= COURSES (student) ================= */
-const C_ICON = { class: '▶️', live: '🔴', exam: '📝', pdf: '📄', note: '📒' };
-const C_NAME = { class: 'ভিডিও ক্লাস', live: 'লাইভ ক্লাস', exam: 'পরীক্ষা', pdf: 'PDF / বই', note: 'নোট' };
+const C_ICON = { class: '▶️', live: '🔴', exam: '📝', pdf: '📄', note: '📒', practice: '🎯' };
+const C_NAME = { class: 'ভিডিও ক্লাস', live: 'লাইভ ক্লাস', exam: 'পরীক্ষা', pdf: 'PDF / বই', note: 'নোট', practice: 'প্র্যাকটিস' };
 let COURSES = null;
 const coursePct = (id, n) => { const d = store.get('cdone_' + id, []); return n ? Math.round(d.filter(i => i < n).length * 100 / n) : 0; };
 async function coursePage(openId) {
@@ -3317,6 +3320,7 @@ else if (it.type === 'live') act = safeUrl(it.url) ? '<a class="btn sm warm" hre
 else if (it.type === 'exam') act = it.ready ? '<button class="btn sm" data-cex="' + i + '">📝 পরীক্ষা দাও</button>' : '<span class="tag warn">শিক্ষক এখনো চালু করেননি</span>';
 else if (it.type === 'pdf') act = it.fileId ? '<a class="btn sm ghost" href="' + pdfView(it.fileId) + '" target="_blank" rel="noopener">📖 পড়ো</a>' : '';
 else if (it.type === 'note') act = '<button class="btn sm ghost" data-note="' + i + '">📒 নোট পড়ো</button>';
+else if (it.type === 'practice') act = '<button class="btn sm warm" data-cpr="' + i + '">🎯 প্র্যাকটিস দাও</button>';
 return '<div class="card citem ct-' + it.type + (isDone ? ' done' : '') + (i === nextI ? ' next' : '') + '" id="ci' + i + '"><div class="cnum">' + (isDone ? '✓' : i + 1) + '</div><div class="cbody"><div class="small mute">' + C_ICON[it.type] + ' ' + C_NAME[it.type] + (it.subj ? ' · ' + esc(subLabel(it.subj)) : '') + (when && !isNaN(when) ? ' · 🗓 ' + esc(when.toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' })) : '') + (it.type === 'exam' && it.count ? ' · ' + it.count + ' প্রশ্ন' + (it.minutes ? ' · ' + it.minutes + ' মিনিট' : '') : '') + '</div><b>' + esc(it.title || C_NAME[it.type]) + '</b>' +
 '<div class="cnote hide" id="cn' + i + '"></div><div class="row" style="margin-top:8px;gap:8px">' + act + '<button class="btn sm ghost" data-done="' + i + '">' + (isDone ? '↺ আবার' : '✓ শেষ করেছি') + '</button></div></div></div>';
 }).join('') : '<div class="card empty">এই কোর্সে এখনো কিছু যোগ হয়নি।</div>') + '</div>';
@@ -3326,6 +3330,25 @@ app.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { fsub = b.data
 app.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const i = +b.dataset.done; if (done.has(i)) done.delete(i); else { done.add(i); markStudied(); } store.set(key, [...done]); const was = p; draw(); const now = c.items.length ? Math.round([...done].filter(x => x < c.items.length).length * 100 / c.items.length) : 0; if (now === 100 && was < 100) { confetti(); toast('🏆 কোর্স সম্পূর্ণ! অভিনন্দন!'); } else if (!done.has(i)) {} else toast('👏 দারুণ! ' + now + '% শেষ'); });
 app.querySelectorAll('[data-note]').forEach(b => b.onclick = () => { const el = document.getElementById('cn' + b.dataset.note); el.innerHTML = mdLite(c.items[+b.dataset.note].text || 'নোট খালি।'); el.classList.toggle('hide'); });
 app.querySelectorAll('[data-cex]').forEach(b => b.onclick = () => { const it = c.items[+b.dataset.cex]; startExamById(it.examId, it.title); });
+app.querySelectorAll('[data-cpr]').forEach(b => b.onclick = async () => {
+const it = c.items[+b.dataset.cpr];
+b.disabled = true;
+try {
+let list = await api('qbList', c.section || '', it.subj || '');
+if (it.chapter) list = list.filter(x => String(x.ch || '') === String(it.chapter));
+list = list.filter(x => x.src !== 'book');
+if (!list.length) return toast(it.chapter ? 'এই অধ্যায়ে এখনো কোনো প্রশ্ন ব্যাংক প্রশ্ন নেই।' : 'এই বিষয়ে এখনো কোনো প্রশ্ন ব্যাংক প্রশ্ন নেই।');
+PRAC_FROM = 'course';
+practiceSetup({
+id: 'course_' + c.id + '_' + b.dataset.cpr,
+title: (it.title || C_NAME.practice) + ' · ' + (it.chapter ? 'অধ্যায় ' + bnNum(it.chapter) : subLabel(it.subj || c.subj)),
+qcount: list.length,
+subj: it.subj || c.subj || '',
+section: c.section || ''
+}, { questions: list.map(x => ({ q: x.q, opts: x.opts, correct: x.correct, exp: x.exp })) });
+} catch (e) { toast(e.message); }
+finally { b.disabled = false; }
+});
 app.querySelectorAll('[data-play]').forEach(b => b.onclick = () => {
 const i = +b.dataset.play, it = c.items[i], u = safeUrl(it.url), em = embedUrl(u);
 const m = modal('<div class="row" style="justify-content:space-between;margin-bottom:10px"><h3>' + esc(it.title || 'ক্লাস') + '</h3><button class="btn sm ghost" id="no">✕</button></div>' +
@@ -3373,7 +3396,8 @@ const itemHtml = (it, i) => '<div class="qedit"><div class="row" style="justify-
 (it.type === 'live' ? '<label>কখন (তারিখ ও সময়)</label><input type="datetime-local" data-ci="' + i + '" data-k="when" value="' + esc(it.when || '') + '">' : '') +
 (it.type === 'class' || it.type === 'note' ? '<label>' + (it.type === 'note' ? 'নোট' : 'ক্লাসের নোট (optional)') + '</label><textarea rows="' + (it.type === 'note' ? 6 : 3) + '" data-ci="' + i + '" data-k="text" placeholder="গুরুত্বপূর্ণ সূত্র, পয়েন্ট, হোমওয়ার্ক…">' + esc(it.text || '') + '</textarea>' : '') +
 (it.type === 'exam' ? '<label>পরীক্ষা</label><select data-ci="' + i + '" data-k="examId">' + exOpts(it.examId) + '</select><p class="small mute" style="margin:4px 0 0">পরীক্ষাটা "📋 My exams" থেকে Open থাকলে student রা দিতে পারবে।</p>' : '') +
-(it.type === 'pdf' ? '<label>PDF</label><select data-ci="' + i + '" data-k="pdfId">' + pdOpts(it.pdfId) + '</select>' : '') + '</div>';
+(it.type === 'pdf' ? '<label>PDF</label><select data-ci="' + i + '" data-k="pdfId">' + pdOpts(it.pdfId) + '</select>' : '') +
+(it.type === 'practice' ? '<div class="f2"><div><label>অধ্যায় (ঐচ্ছিক)</label><select data-ci="' + i + '" data-k="chapter"><option value=""' + (!it.chapter ? ' selected' : '') + '>📚 পুরো বিষয়</option>' + Array.from({ length: 30 }, (_, n) => '<option value="' + (n + 1) + '"' + (String(it.chapter) === String(n + 1) ? ' selected' : '') + '>অধ্যায় ' + bnNum(n + 1) + '</option>').join('') + '</select></div></div><p class="small mute" style="margin:6px 0 0">Student Practice বাটনে চাপলেই প্রশ্নের সংখ্যা ও সময় নিজের মতো সেট করবে। প্রশ্ন কোর্সের Section, বিষয় ও অধ্যায় অনুযায়ী Question Bank থেকে আসবে।</p>' : '') + '</div>';
 pane.innerHTML = '<div class="card" style="margin-bottom:18px"><div class="row" style="justify-content:space-between"><h2>' + (c.id ? 'কোর্স এডিট' : 'নতুন কোর্স') + '</h2><button class="btn ghost sm" id="cCancel">← ফিরে যাও</button></div>' +
 '<div class="f2" style="margin-top:12px"><div><label for="cT">কোর্সের নাম</label><input type="text" id="cT" data-ck="title" value="' + esc(c.title) + '" placeholder="যেমন: HSC Physics 1st Paper ক্র্যাশ কোর্স"></div><div><label for="cSec">Section</label><select id="cSec" data-ck="section">' + SECTIONS.map(([k, ic, l]) => '<option value="' + k + '"' + (secKey(c.section) === k ? ' selected' : '') + '>' + ic + ' ' + l + '</option>').join('') + '</select></div>' +
 '<div><label for="cSub">বিষয়</label><select id="cSub" data-ck="subj">' + subOptions(secKey(c.section), secSubs(secKey(c.section)).includes(subKey(c.subj)) ? subKey(c.subj) : secSubs(secKey(c.section))[0]) + '</select></div><div style="align-self:end"><label class="switch"><input type="checkbox" data-ck="open"' + (c.open ? ' checked' : '') + '> Student দের জন্য চালু</label></div></div>' +
@@ -3383,7 +3407,7 @@ pane.innerHTML = '<div class="card" style="margin-bottom:18px"><div class="row" 
 '<div class="f2" style="margin-top:10px"><div><label for="cCode">Access code</label><div class="linkbox"><input type="text" id="cCode" data-ck="code" value="' + esc(c.code || '') + '" placeholder="খালি রাখলে নিজে তৈরি হবে" style="text-transform:uppercase;font-weight:700;letter-spacing:1px"><button class="btn sm ghost" id="cGen" type="button">🎲 নতুন</button></div><p class="small mute" style="margin:4px 0 0">কোড বদলালে নতুন student দের নতুন কোড লাগবে। আগে যারা খুলেছে তারা থাকবে।</p></div>' +
 '<div><label for="cAl">অনুমতি পাওয়া রোল (' + (c.allowed || []).length + ' জন)</label><textarea id="cAl" rows="4" data-ck="allowedText" placeholder="প্রতি লাইনে বা কমা দিয়ে একটা করে রোল">' + esc(c.allowedText != null ? c.allowedText : (c.allowed || []).join('\n')) + '</textarea>' + ((T.data.students || []).length ? '<select id="cAddSt" style="margin-top:6px"><option value="">＋ Student তালিকা থেকে যোগ করুন</option>' + T.data.students.map(st => '<option value="' + esc(st.roll) + '">' + esc(st.name) + ' (Roll ' + esc(st.roll) + ')</option>').join('') + '</select>' : '') + '</div></div></div>' +
 '<div class="card" style="margin-bottom:18px"><h3>ধাপগুলো (' + c.items.length + ')</h3><div id="cItems">' + (c.items.length ? c.items.map(itemHtml).join('') : '<p class="mute small">নিচের বাটন দিয়ে ক্লাস, নোট বা পরীক্ষা যোগ করুন।</p>') + '</div>' +
-'<div class="row" style="margin-top:14px;gap:8px">' + ['class', 'live', 'note', 'exam', 'pdf'].map(t => '<button class="btn sm ghost" data-add="' + t + '">＋ ' + C_ICON[t] + ' ' + C_NAME[t] + '</button>').join('') + '</div></div>' +
+'<div class="row" style="margin-top:14px;gap:8px">' + ['class', 'live', 'note', 'exam', 'pdf', 'practice'].map(t => '<button class="btn sm ghost" data-add="' + t + '">＋ ' + C_ICON[t] + ' ' + C_NAME[t] + '</button>').join('') + '</div></div>' +
 '<div class="row"><button class="btn warm" id="cSave">💾 কোর্স Save করো</button><button class="btn ghost" id="cCancel2">Cancel</button></div>';
 pane.oninput = pane.onchange = e => {
 const el = e.target;

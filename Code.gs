@@ -3213,7 +3213,7 @@ var t = String(it.type || 'class');
 
 
 
-var o = { type: ['class', 'live', 'exam', 'pdf', 'note'].indexOf(t) >= 0 ? t : 'class', title: cell_(it.title, 200) };
+var o = { type: ['class', 'live', 'exam', 'pdf', 'note', 'practice'].indexOf(t) >= 0 ? t : 'class', title: cell_(it.title, 200) };
 
 
 
@@ -3234,6 +3234,8 @@ if (it.examId) o.examId = cell_(it.examId, 20);
 
 
 if (it.subj) o.subj = cell_(it.subj, 30);
+
+if (it.chapter) o.chapter = String(it.chapter).replace(/[^\d]/g, '').slice(0, 2);
 
 
 
