@@ -1918,7 +1918,7 @@ const tabs = [['overview', '🏠 Dashboard'], ['exams', '📋 My exams'], ['new'
 const instBar = appIsStandalone() ? '' : '<div class="row" style="justify-content:flex-end;margin:0 0 8px"><button class="btn sm" id="tInstall" type="button">📲 অ্যাপ ইনস্টল করো</button></div>';
 app.innerHTML = '<div class="lift">' + instBar + '<div class="tabs">' + tabs.map(([k, l]) => '<button class="tab' + (T.tab === k ? ' on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div><div id="pane"></div></div>';
 const tiBtn = document.getElementById('tInstall'); if (tiBtn) tiBtn.onclick = installApp;
-app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { T.tab = b.dataset.tab; if (T.tab === 'new') { T.editing = null; renderDash(); } else if (T.tab === 'settings' || T.tab === 'ai' || T.tab === 'control' || T.tab === 'overview' || T.tab === 'qbank' || T.tab === 'books' || T.tab === 'gram') renderDash(); else loadDash(true); });
+app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { T.tab = b.dataset.tab; if (T.tab === 'new') { T.editing = null; renderDash(); } else if (T.tab === 'control') loadDash(true); else if (T.tab === 'settings' || T.tab === 'ai' || T.tab === 'overview' || T.tab === 'qbank' || T.tab === 'books' || T.tab === 'gram') renderDash(); else loadDash(true); });
 if (T.tab === 'overview') paneOverview(); else if (T.tab === 'courses') paneCourses(); else if (T.tab === 'exams') paneExams(); else if (T.tab === 'new') paneEditor(); else if (T.tab === 'settings') paneSettings(); else if (T.tab === 'students') paneStudents(); else if (T.tab === 'ai') paneAI(); else if (T.tab === 'pdfs') paneTPdfs(); else if (T.tab === 'control') paneControl(); else if (T.tab === 'qbank') paneQBank(); else if (T.tab === 'books') paneBooks(); else if (T.tab === 'gram') paneGram(); else paneResults();
 }
 
@@ -3088,7 +3088,7 @@ let nextSections;
 if (k.startsWith('sec:')) { const set = new Set(f.sections); c.checked ? set.add(k.slice(4)) : set.delete(k.slice(4)); nextSections = SECTIONS.map(x => x[0]).filter(x => set.has(x)); o.sections = nextSections; }
 else o[k] = c.checked;
 const old = !c.checked; c.disabled = true;
-try { await api('setAccess', PW, o); if (nextSections) f.sections = nextSections; if (k === 'aiOn') d.aiOn = c.checked; else if (k === 'requireProfile') d.requireProfile = c.checked; else if (!k.startsWith('sec:')) f[k] = c.checked; d.flags = f; SITE.flags = f; SITE.aiOn = d.aiOn && d.aiKey; toast('✓ Settings স্থায়ীভাবে সেভ হয়েছে'); }
+try { await api('setAccess', PW, o); await loadDash(true); toast('✓ Settings স্থায়ীভাবে সেভ হয়েছে ও refresh-এর পরও থাকবে'); }
 catch (er) { c.checked = old; toast(er.message); }
 finally { c.disabled = false; }
 });
