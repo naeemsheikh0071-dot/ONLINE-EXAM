@@ -4385,11 +4385,11 @@ cell_(u.year || '', 20),
 '~' + q,
 '~' + JSON.stringify(opts),
 correct,
-'~' + cell_(u.exp || '', 3000),
+u.exp ? '~' + cell_(u.exp, 3000) : '',
 String(row.src || 'teacher'),
 row.created || new Date(),
 String(row.book || ''),
-'~' + cell_(u.chname || row.chname || '', 200)
+cell_(u.chname || row.chname || '', 200)
 ]]);
 
 bust_();
